@@ -1,13 +1,4 @@
-"""Streamlit dashboard for AI Financial Output Auditor.
-
-Provides an interactive, recruiter-friendly English UI to:
-1. Edit synthetic bank financial statement figures.
-2. Run the two-stage Google ADK workflow in either:
-   - Demo Mode (no API key required; clearly labelled synthetic errors), or
-   - Live Gemini Mode (Google ADK LlmAgent powered by Gemini API).
-3. Inspect Stage 1 AI analysis alongside Stage 2 deterministic validation KPIs,
-   color-coded PASS/FAIL audit table, and downloadable CSV report.
-"""
+"""Streamlit dashboard: edit the balance sheet, run the workflow, review the audit."""
 
 from __future__ import annotations
 
@@ -31,7 +22,6 @@ st.set_page_config(
 
 
 def _style_status_cell(val: str) -> str:
-    """Apply clear green/red visual styling to PASS and FAIL status cells."""
     if val == "PASS":
         return "background-color: #d1fae5; color: #065f46; font-weight: 700;"
     if val == "FAIL":
@@ -40,7 +30,6 @@ def _style_status_cell(val: str) -> str:
 
 
 def _init_financial_inputs() -> None:
-    """Initialize editable financial statement values in Streamlit session state."""
     for key, default_val in SAMPLE_FINANCIAL_DATA.items():
         widget_key = f"fin_{key}"
         if widget_key not in st.session_state:
@@ -48,13 +37,11 @@ def _init_financial_inputs() -> None:
 
 
 def _reset_financial_inputs() -> None:
-    """Reset all editable financial fields back to the default synthetic bank values."""
     for key, default_val in SAMPLE_FINANCIAL_DATA.items():
         st.session_state[f"fin_{key}"] = float(default_val)
 
 
 def _collect_financial_data() -> dict[str, float]:
-    """Read current edited values from Streamlit session state."""
     return {
         key: float(st.session_state[f"fin_{key}"])
         for key in FINANCIAL_ITEM_LABELS
@@ -70,9 +57,7 @@ def main() -> None:
         "and Stage 2 deterministically verifies every numerical claim in Python."
     )
 
-    # ------------------------------------------------------------------
     # Sidebar: Execution Mode, API Key, Tolerance & Workflow Notes
-    # ------------------------------------------------------------------
     with st.sidebar:
         st.header("Workflow Configuration")
 
@@ -98,7 +83,7 @@ def main() -> None:
         if demo_mode:
             st.info(
                 "**Demo Mode Active**\n\n"
-                "Uses a clearly labelled synthetic sample containing deliberate calculation "
+                "Uses a synthetic sample containing deliberate calculation "
                 "errors (ROA, ROE, and Equity Multiplier). No external API calls are made."
             )
         else:
@@ -118,7 +103,7 @@ def main() -> None:
 
             model_name = st.selectbox(
                 "Gemini Model",
-                options=["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
+                options=["gemini-3.5-flash-lite", "gemini-3.8-flash"],
                 index=0,
             )
 
@@ -146,9 +131,7 @@ def main() -> None:
             "produced by an AI model."
         )
 
-    # ------------------------------------------------------------------
     # Section 1: Editable Sample Financial Data
-    # ------------------------------------------------------------------
     header_col, reset_col = st.columns([4, 1])
     with header_col:
         st.subheader(f"1. Bank Financial Data — {SAMPLE_BANK_NAME}")
@@ -195,9 +178,7 @@ def main() -> None:
             f"Stage 2 will flag this imbalance."
         )
 
-    # ------------------------------------------------------------------
     # Run Analysis Action
-    # ------------------------------------------------------------------
     st.divider()
     button_label = (
         "Run Analysis (Demo Mode)"
@@ -231,9 +212,7 @@ def main() -> None:
                 "or switch to Demo Mode to test offline."
             )
 
-    # ------------------------------------------------------------------
     # Section 2 & 3: Results Display
-    # ------------------------------------------------------------------
     result = st.session_state.get("last_result")
     if not result:
         st.info(
@@ -301,12 +280,6 @@ def main() -> None:
         data=csv_bytes,
         file_name=report_filename,
         mime="text/csv",
-    )
-
-    st.caption(
-        "Disclaimer: Deterministic numerical validation checks mathematical accuracy against "
-        "the supplied figures only. It does not guarantee the factual or analytical correctness "
-        "of every qualitative statement written by an AI model."
     )
 
 

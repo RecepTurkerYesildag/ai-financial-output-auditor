@@ -462,11 +462,7 @@ def validate_claims(
 
 
 def build_demo_analysis(financial_data: dict[str, Any]) -> dict[str, Any]:
-    """Generate a clearly labelled DEMO analysis with deliberate numerical errors.
-
-    This fixture is ONLY used in Demo Mode so recruiters can test the error
-    detection pipeline without a Gemini API key. It never modifies live AI output.
-    """
+    """Demo Mode fixture: a few metrics are wrong on purpose."""
     calc = calculate_financial_metrics(financial_data)
     metrics = calc["metrics"]
 

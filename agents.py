@@ -1,21 +1,6 @@
-"""Two-stage Google ADK sequential workflow for auditing AI financial outputs.
+"""Two-step ADK workflow: an analyst agent, then a pure-Python validator.
 
-Architecture (Google ADK 2.x Workflow):
-  Stage 1 — Financial Analyst Agent:
-    - Live Mode: Google ADK LlmAgent powered by Gemini with a Pydantic output_schema
-      that saves structured JSON claims to session state via output_key.
-    - Demo Mode: Clearly labelled DemoFinancialAnalystAgent (BaseAgent) that emits
-      a synthetic analysis with deliberate numerical errors (no API call).
-
-  Stage 2 — Deterministic Validation Agent:
-    - Custom Google ADK BaseAgent subclass (ValidationAgent) that reads the original
-      financial data and Stage 1's numerical claims from shared ADK session state,
-      runs pure-Python calculations via validator.py, and persists the audit report
-      through EventActions(state_delta=...). Zero LLM calls are used for validation.
-
-Note: In Google ADK 2.x, `Workflow` with directed sequential edges
-`[(START, stage_1), (stage_1, stage_2)]` is the documented successor to the
-deprecated `SequentialAgent`.
+ADK 2.x `Workflow` replaces the deprecated `SequentialAgent`.
 """
 
 from __future__ import annotations
@@ -48,12 +33,10 @@ from validator import (
 load_dotenv()
 
 APP_NAME = "ai_financial_output_auditor"
-DEFAULT_MODEL_NAME = "gemini-2.5-flash"
+DEFAULT_MODEL_NAME = "gemini-3.5-flash-lite"
 
 
-# ---------------------------------------------------------------------------
 # Structured JSON Output Schema for Stage 1 (Financial Analyst Agent)
-# ---------------------------------------------------------------------------
 class NumericalClaims(BaseModel):
     """Structured numerical metrics calculated by the Financial Analyst Agent."""
 
@@ -129,9 +112,7 @@ Rules:
 """
 
 
-# ---------------------------------------------------------------------------
 # Stage 1A: Live Financial Analyst Agent (Google ADK LlmAgent + Gemini)
-# ---------------------------------------------------------------------------
 def create_financial_analyst_agent(
     api_key: str,
     model_name: str = DEFAULT_MODEL_NAME,
@@ -154,15 +135,9 @@ def create_financial_analyst_agent(
     )
 
 
-# ---------------------------------------------------------------------------
 # Stage 1B: Demo Financial Analyst Agent (No API Key Required)
-# ---------------------------------------------------------------------------
 class DemoFinancialAnalystAgent(BaseAgent):
-    """Demo-only Stage 1 ADK BaseAgent emitting synthetic output with deliberate errors.
-
-    Runs through the exact same Google ADK Workflow and Runner pipeline as
-    live mode so recruiters can observe deterministic error detection offline.
-    """
+    """Offline stand-in for the analyst that returns claims with known errors."""
 
     async def _run_async_impl(
         self, ctx: InvocationContext
@@ -182,16 +157,9 @@ class DemoFinancialAnalystAgent(BaseAgent):
         )
 
 
-# ---------------------------------------------------------------------------
 # Stage 2: Deterministic Validation Agent (Custom Google ADK BaseAgent)
-# ---------------------------------------------------------------------------
 class ValidationAgent(BaseAgent):
-    """Deterministic Stage 2 ADK BaseAgent that audits Stage 1's numerical claims.
-
-    Reads `financial_data` and `analyst_output` from shared ADK session state,
-    recalculates all metrics in pure Python, and writes `validation_report` back
-    to session state via EventActions(state_delta=...). Uses no LLM.
-    """
+    """Recalculates each metric and writes `validation_report` to session state."""
 
     tolerance: float = DEFAULT_TOLERANCE
 
@@ -246,9 +214,7 @@ def _normalize_analyst_output(raw_output: Any) -> dict[str, Any]:
     return {"analysis_summary": "", "claims": None, "additional_claims": []}
 
 
-# ---------------------------------------------------------------------------
 # Workflow Assembly (Google ADK Workflow) & Runner Execution
-# ---------------------------------------------------------------------------
 def create_audit_workflow(
     demo_mode: bool = False,
     api_key: str | None = None,
@@ -260,7 +226,7 @@ def create_audit_workflow(
         stage_1: BaseAgent = DemoFinancialAnalystAgent(
             name="demo_financial_analyst_agent",
             description=(
-                "Demo Stage 1 agent producing clearly labelled synthetic claims "
+                "Demo analyst producing synthetic claims "
                 "with deliberate calculation errors."
             ),
         )
